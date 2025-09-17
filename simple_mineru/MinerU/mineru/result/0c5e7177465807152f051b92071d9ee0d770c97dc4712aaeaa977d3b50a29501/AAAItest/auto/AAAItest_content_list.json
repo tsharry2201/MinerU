@@ -1,0 +1,346 @@
+[
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            86,
+            68,
+            477,
+            208
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "table",
+        "img_path": "images/254447e42a5f0b3a15676614e80e4327dbfdb9e0307689e587a7e185059df914.jpg",
+        "table_caption": [],
+        "table_footnote": [],
+        "bbox": [
+            75,
+            265,
+            491,
+            401
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "image",
+        "img_path": "images/89a66e24273ac5999a66a235c6dddd326c4dc2077c5fe8380bcc7f1416b9168b.jpg",
+        "image_caption": [],
+        "image_footnote": [],
+        "bbox": [
+            47,
+            420,
+            482,
+            588
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            86,
+            627,
+            477,
+            712
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "image",
+        "img_path": "images/1f1a5fca90e279de5405dde6eae88b559425baf4007eb09024dc19ee344cb7e9.jpg",
+        "image_caption": [],
+        "image_footnote": [],
+        "bbox": [
+            24,
+            728,
+            434,
+            939
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "image",
+        "img_path": "images/ecb27850a552437d5d2f8830e7f9b3dcc5436d36f58c5a43e49e8e2d8f1f88f5.jpg",
+        "image_caption": [
+            ""
+        ],
+        "image_footnote": [],
+        "bbox": [
+            527,
+            65,
+            905,
+            157
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "text",
+        "text": "",
+        "text_level": 1,
+        "bbox": [
+            658,
+            320,
+            772,
+            337
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            340,
+            911,
+            410
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            417,
+            911,
+            654
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "equation",
+        "img_path": "images/d550d8d36335903ca26ade54556f3f7c08c3f703368a47f41bfc1cd4ab373321.jpg",
+        "bbox": [
+            619,
+            659,
+            812,
+            694
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            699,
+            911,
+            756
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            762,
+            911,
+            888
+        ],
+        "page_idx": 0
+    },
+    {
+        "type": "table",
+        "img_path": "images/bff43e044ea16c30a23e06d6f7416f00cff344f9f716e39e2d75a70cd84e2e38.jpg",
+        "table_caption": [
+            ""
+        ],
+        "table_footnote": [],
+        "bbox": [
+            112,
+            66,
+            888,
+            515
+        ],
+        "page_idx": 1
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            86,
+            607,
+            477,
+            704
+        ],
+        "page_idx": 1
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            86,
+            736,
+            477,
+            887
+        ],
+        "page_idx": 1
+    },
+    {
+        "type": "text",
+        "text": "",
+        "text_level": 1,
+        "bbox": [
+            522,
+            606,
+            803,
+            622
+        ],
+        "page_idx": 1
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            627,
+            910,
+            654
+        ],
+        "page_idx": 1
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            522,
+            662,
+            802,
+            678
+        ],
+        "page_idx": 1
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            521,
+            685,
+            911,
+            824
+        ],
+        "page_idx": 1
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            833,
+            911,
+            888
+        ],
+        "page_idx": 1
+    },
+    {
+        "type": "image",
+        "img_path": "images/452eac8716aa895aaee28a7c6588877272fcba1032f1bbc9371fa644c0b4ac67.jpg",
+        "image_caption": [
+            ""
+        ],
+        "image_footnote": [],
+        "bbox": [
+            89,
+            70,
+            906,
+            279
+        ],
+        "page_idx": 2
+    },
+    {
+        "type": "text",
+        "text": "",
+        "text_level": 1,
+        "bbox": [
+            86,
+            375,
+            158,
+            387
+        ],
+        "page_idx": 2
+    },
+    {
+        "type": "image",
+        "img_path": "images/fe16133e83f23487607c747bebe31cf279186efdc8c54091e05188f82a6e2ce9.jpg",
+        "image_caption": [],
+        "image_footnote": [],
+        "bbox": [
+            111,
+            429,
+            500,
+            877
+        ],
+        "page_idx": 2
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            375,
+            911,
+            429
+        ],
+        "page_idx": 2
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            438,
+            911,
+            521
+        ],
+        "page_idx": 2
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            530,
+            911,
+            626
+        ],
+        "page_idx": 2
+    },
+    {
+        "type": "text",
+        "text": "",
+        "text_level": 1,
+        "bbox": [
+            653,
+            640,
+            779,
+            656
+        ],
+        "page_idx": 2
+    },
+    {
+        "type": "text",
+        "text": "",
+        "text_level": 1,
+        "bbox": [
+            519,
+            661,
+            766,
+            676
+        ],
+        "page_idx": 2
+    },
+    {
+        "type": "text",
+        "text": "",
+        "bbox": [
+            519,
+            681,
+            911,
+            888
+        ],
+        "page_idx": 2
+    }
+]
