@@ -7,6 +7,7 @@ import uvicorn
 import click
 import zipfile
 import hashlib
+import json
 from pathlib import Path
 import glob
 from fastapi import FastAPI, UploadFile, File, Form
@@ -51,12 +52,14 @@ def encode_image(image_path: str) -> str:
         return b64encode(f.read()).decode()
 
 
-def get_infer_result(file_suffix_identifier: str, pdf_name: str, parse_dir: str) -> Optional[str]:
+def get_infer_result(file_suffix_identifier: str, pdf_name: str, parse_dir: str) -> Optional[dict]:
     """从结果文件中读取推理结果"""
     result_file_path = os.path.join(parse_dir, f"{pdf_name}{file_suffix_identifier}")
     if os.path.exists(result_file_path):
+        print("reading!")
         with open(result_file_path, "r", encoding="utf-8") as fp:
-            return fp.read()
+            return json.load(fp)
+    print("not reading!")
     return None
 
 
@@ -93,6 +96,7 @@ async def parse_pdf(
 
         for file in files:
             content = await file.read()
+            pdf_file_names.append(file.filename)
             
             # 创建唯一的输出目录
             unique_id = hashlib.sha256(content).hexdigest()
@@ -209,46 +213,31 @@ async def parse_pdf(
             )
         else:
             # 构建 JSON 结果
-            result_dict = {}
-            for pdf_name in pdf_file_names:
-                result_dict[pdf_name] = {}
-                data = result_dict[pdf_name]
-
-                if backend.startswith("pipeline"):
-                    parse_dir = os.path.join(unique_dir, pdf_name, parse_method)
-                else:
-                    parse_dir = os.path.join(unique_dir, pdf_name, "vlm")
-
-                if os.path.exists(parse_dir):
-                    if return_md:
-                        data["md_content"] = get_infer_result(".md", pdf_name, parse_dir)
-                    if return_middle_json:
-                        data["middle_json"] = get_infer_result("_middle.json", pdf_name, parse_dir)
-                    if return_model_output:
-                        if backend.startswith("pipeline"):
-                            data["model_output"] = get_infer_result("_model.json", pdf_name, parse_dir)
-                        else:
-                            data["model_output"] = get_infer_result("_model_output.txt", pdf_name, parse_dir)
-                    if return_content_list:
-                        data["content_list"] = get_infer_result("_content_list.json", pdf_name, parse_dir)
-                    if return_images:
-                        images_dir = os.path.join(parse_dir, "images")
-                        safe_pattern = os.path.join(glob.escape(images_dir), "*.jpg")
-                        image_paths = glob.glob(safe_pattern)
-                        data["images"] = {
-                            os.path.basename(
-                                image_path
-                            ): f"data:image/jpeg;base64,{encode_image(image_path)}"
-                            for image_path in image_paths
-                        }
-
+            pdf_name = pdf_file_names[0]
+            if backend.startswith("pipeline"):
+                parse_dir = os.path.join(unique_dir, pdf_name, parse_method)
+            else:
+                parse_dir = os.path.join(unique_dir, pdf_name, "vlm")
+            result = get_infer_result("_content_list.json", pdf_name, parse_dir)
+            ret = {}
+            last_id = {}
+            for res in result:
+                page_idx = res['page_idx'] + 1
+                if page_idx not in ret:
+                    ret[page_idx] = []
+                    last_id[page_idx] = 0
+                dt = {}
+                dt['id'] = f"{res['type']}_{page_idx}_{last_id[page_idx]}"
+                last_id[page_idx] += 1
+                dt['type'] = res['type']
+                dt['bbox'] = res['bbox']
+                dt['page'] = page_idx
+                ret[page_idx].append(dt)
             return JSONResponse(
                 status_code=200,
-                content={
-                    "backend": backend,
-                    "version": __version__,
-                    "results": result_dict,
-                    "uuid": unique_id
+                content= {
+                    "jobId" : str(unique_id),
+                    "blocksByPage" : ret
                 }
             )
     except Exception as e:

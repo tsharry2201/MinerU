@@ -48,13 +48,14 @@ class CORSProxyHandler(http.server.SimpleHTTPRequestHandler):
                     # 读取完整响应
                     response_data = response.read()
                     
-                    # 获取原始响应头
-                    content_type = response.headers.get('Content-Type', 'application/json')
+                    # 原样返回响应状态码
+                    self.send_response(response.status)
                     
-                    # 返回响应
-                    self.send_response(200)
-                    self.send_header('Content-Type', content_type)
-                    self.send_header('Content-Length', str(len(response_data)))
+                    # 原样复制所有响应头
+                    for header, value in response.headers.items():
+                        if header.lower() not in ['connection', 'transfer-encoding']:
+                            self.send_header(header, value)
+                    
                     self.end_headers()
                     try:
                         self.wfile.write(response_data)
