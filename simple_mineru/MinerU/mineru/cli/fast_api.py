@@ -8,12 +8,13 @@ import click
 import zipfile
 import hashlib
 import json
+import time
+import requests
 from pathlib import Path
 import glob
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, FileResponse
-from starlette.background import BackgroundTask
 from typing import List, Optional
 from loguru import logger
 from base64 import b64encode
@@ -93,10 +94,18 @@ async def parse_pdf(
         # 处理上传的PDF文件
         pdf_file_names = []
         pdf_bytes_list = []
+        file_contents = []  # 保存文件内容用于后台任务
+        file_names = []
+        file_content_types = []
 
         for file in files:
             content = await file.read()
             pdf_file_names.append(file.filename)
+            
+            # 保存文件内容用于后台任务
+            file_contents.append(content)
+            file_names.append(file.filename)
+            file_content_types.append(file.content_type)
             
             # 创建唯一的输出目录
             unique_id = hashlib.sha256(content).hexdigest()
@@ -129,35 +138,35 @@ async def parse_pdf(
                     )
 
 
-            # 设置语言列表，确保与文件数量一致
-            actual_lang_list = lang_list
-            if len(actual_lang_list) != len(pdf_file_names):
-                # 如果语言列表长度不匹配，使用第一个语言或默认"ch"
-                actual_lang_list = [actual_lang_list[0] if actual_lang_list else "ch"] * len(pdf_file_names)
+        # 设置语言列表，确保与文件数量一致
+        actual_lang_list = lang_list
+        if len(actual_lang_list) != len(pdf_file_names):
+            # 如果语言列表长度不匹配，使用第一个语言或默认"ch"
+            actual_lang_list = [actual_lang_list[0] if actual_lang_list else "ch"] * len(pdf_file_names)
 
-            # 调用异步处理函数
-            await aio_do_parse(
-                output_dir=unique_dir,
-                pdf_file_names=pdf_file_names,
-                pdf_bytes_list=pdf_bytes_list,
-                p_lang_list=actual_lang_list,
-                backend=backend,
-                parse_method=parse_method,
-                formula_enable=formula_enable,
-                table_enable=table_enable,
-                ocr_enable=ocr_enable,
-                server_url=server_url,
-                f_draw_layout_bbox=return_layout,
-                f_draw_span_bbox=False,
-                f_dump_md=return_md,
-                f_dump_middle_json=return_middle_json,
-                f_dump_model_output=return_model_output,
-                f_dump_orig_pdf=False,
-                f_dump_content_list=return_content_list,
-                start_page_id=start_page_id,
-                end_page_id=end_page_id,
-                **config
-            )
+        # 调用异步处理函数（快速版本）
+        await aio_do_parse(
+            output_dir=unique_dir,
+            pdf_file_names=pdf_file_names,
+            pdf_bytes_list=pdf_bytes_list,
+            p_lang_list=actual_lang_list,
+            backend=backend,
+            parse_method=parse_method,
+            formula_enable=False,
+            table_enable=False,
+            ocr_enable=False,
+            server_url=server_url,
+            f_draw_layout_bbox=return_layout,
+            f_draw_span_bbox=False,
+            f_dump_md=return_md,
+            f_dump_middle_json=return_middle_json,
+            f_dump_model_output=return_model_output,
+            f_dump_orig_pdf=False,
+            f_dump_content_list=return_content_list,
+            start_page_id=start_page_id,
+            end_page_id=end_page_id,
+            **config
+        )
 
         # 根据 response_format_zip 决定返回类型
         if response_format_zip:
@@ -214,6 +223,36 @@ async def parse_pdf(
         else:
             # 构建 JSON 结果
             pdf_name = pdf_file_names[0]
+
+            url = "http://124.222.201.87:8080/api/v1"
+            new_kdf_url = f"{url}/kdfs"
+            new_kdf_response = requests.post(new_kdf_url, json={
+                "name": pdf_name,
+                "url": unique_id,
+                "user_id": 0,
+            })
+            if new_kdf_response.status_code != 200 and new_kdf_response.status_code != 201:
+                raise Exception(f"Failed to create kdf: {new_kdf_response.json()}")
+            print("create kdf success")
+            kdf_id = new_kdf_response.json()['data']['id']
+            
+            # 准备文件上传数据
+            file_content = file_contents[0]
+            file_name = file_names[0]
+            file_content_type = file_content_types[0]
+            
+            oss_upload_url = f"{url}/file-upload/from-form"
+            oss_upload_response = requests.post(oss_upload_url, 
+                files={'file': (file_name, file_content, file_content_type)},
+                data={
+                    'user_id': '0',
+                    'path': unique_id,
+                    'bucket': 'pdfs'
+                })
+            if oss_upload_response.status_code != 200 and oss_upload_response.status_code != 201:
+                raise Exception(f"Failed to upload file to oss: {oss_upload_response.json()}")
+            print("upload file to oss success")
+
             if backend.startswith("pipeline"):
                 parse_dir = os.path.join(unique_dir, pdf_name, parse_method)
             else:
@@ -221,6 +260,8 @@ async def parse_pdf(
             result = get_infer_result("_content_list.json", pdf_name, parse_dir)
             ret = {}
             last_id = {}
+            new_bbox_url = f"{url}/bboxes"
+            bbox_ids = {}
             for res in result:
                 page_idx = res['page_idx'] + 1
                 if page_idx not in ret:
@@ -228,15 +269,79 @@ async def parse_pdf(
                     last_id[page_idx] = 0
                 dt = {}
                 dt['id'] = f"{res['type']}_{page_idx}_{last_id[page_idx]}"
+                new_bbox = {
+                    'name': f"{res['type']}_{page_idx}_{last_id[page_idx]}",
+                    'type': res['type'],
+                    'xmin': res['bbox'][0],
+                    'ymin': res['bbox'][1],
+                    'xmax': res['bbox'][2],
+                    'ymax': res['bbox'][3],
+                    'page_id': page_idx,
+                    'kdf_id': kdf_id,
+                }
                 last_id[page_idx] += 1
                 dt['type'] = res['type']
                 dt['bbox'] = res['bbox']
                 dt['page'] = page_idx
+                
+                new_bbox_response = requests.post(new_bbox_url, json=new_bbox)
+                if new_bbox_response.status_code != 200 and new_bbox_response.status_code != 201:
+                    raise Exception(f"Failed to create bbox: {new_bbox_response.json()}")
+                
+                response_data = new_bbox_response.json()['data']
+                bbox_ids[response_data['name']] = response_data['id']
+                dt['bboxid'] = response_data['id']
                 ret[page_idx].append(dt)
+            
+            print("create bbox success")
+            
+            # 使用线程池执行后台任务，确保不阻塞响应
+            import concurrent.futures
+            import threading
+            
+            def run_background_task():
+                import asyncio
+                # 在新的事件循环中运行后台任务
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    loop.run_until_complete(
+                        handle_database(
+                            kdf_id=kdf_id,
+                            bbox_ids=bbox_ids,
+                            output_dir=unique_dir,
+                            pdf_file_names=pdf_file_names,
+                            pdf_bytes_list=pdf_bytes_list,
+                            p_lang_list=actual_lang_list,
+                            backend=backend,
+                            parse_method=parse_method,
+                            formula_enable=True,
+                            table_enable=True,
+                            ocr_enable=True,
+                            server_url=server_url,
+                            f_draw_layout_bbox=return_layout,
+                            f_draw_span_bbox=False,
+                            f_dump_md=return_md,
+                            f_dump_middle_json=return_middle_json,
+                            f_dump_model_output=return_model_output,
+                            f_dump_orig_pdf=False,
+                            f_dump_content_list=return_content_list,
+                            start_page_id=start_page_id,
+                            end_page_id=end_page_id,
+                            **config
+                        )
+                    )
+                finally:
+                    loop.close()
+            
+            # 创建守护线程执行后台任务，不等待完成
+            background_thread = threading.Thread(target=run_background_task, daemon=True)
+            background_thread.start()
+
             return JSONResponse(
                 status_code=200,
                 content= {
-                    "jobId" : str(unique_id),
+                    "jobId" : str(kdf_id),
                     "blocksByPage" : ret
                 }
             )
@@ -247,6 +352,92 @@ async def parse_pdf(
             content={"error": f"Failed to process file: {str(e)}"}
         )
 
+async def handle_database(
+        kdf_id: str,
+        bbox_ids: dict,
+        output_dir: str,
+        pdf_file_names: List[str],
+        pdf_bytes_list: List[bytes],
+        p_lang_list: List[str],
+        backend: str,
+        parse_method: str,
+        formula_enable: bool,
+        table_enable: bool,
+        ocr_enable: bool,
+        server_url: Optional[str],
+        f_draw_layout_bbox: bool,
+        f_draw_span_bbox: bool,
+        f_dump_md: bool,
+        f_dump_middle_json: bool,
+        f_dump_model_output: bool,
+        f_dump_orig_pdf: bool,
+        f_dump_content_list: bool,
+        start_page_id: int,
+        end_page_id: int,
+        **config):
+
+    await aio_do_parse(
+        output_dir=output_dir,
+        pdf_file_names=pdf_file_names,
+        pdf_bytes_list=pdf_bytes_list,
+        p_lang_list=p_lang_list,
+        backend=backend,
+        parse_method=parse_method,
+        formula_enable=formula_enable,
+        table_enable=table_enable,
+        ocr_enable=ocr_enable,
+        server_url=server_url,
+        f_draw_layout_bbox=f_draw_layout_bbox,
+        f_draw_span_bbox=f_draw_span_bbox,
+        f_dump_md=f_dump_md,
+        f_dump_middle_json=f_dump_middle_json,
+        f_dump_model_output=f_dump_model_output,
+        f_dump_orig_pdf=f_dump_orig_pdf,
+        f_dump_content_list=f_dump_content_list,
+        start_page_id=start_page_id,
+        end_page_id=end_page_id,
+        **config
+    )
+    url = "http://124.222.201.87:8080/api/v1"
+    pdf_name = pdf_file_names[0]
+
+    if backend.startswith("pipeline"):
+        parse_dir = os.path.join(output_dir, pdf_name, parse_method)
+    else:
+        parse_dir = os.path.join(output_dir, pdf_name, "vlm")
+    result = get_infer_result("_content_list.json", pdf_name, parse_dir)
+    last_id = {}
+    for res in result:
+        page_idx = res['page_idx'] + 1
+        if page_idx not in last_id:
+            last_id[page_idx] = 0
+        new_bbox = {
+            'name': f"{res['type']}_{page_idx}_{last_id[page_idx]}",
+            'type': res['type'],
+            'content': res['text'] if 'text' in res else None,
+            'xmin': res['bbox'][0],
+            'ymin': res['bbox'][1],
+            'xmax': res['bbox'][2],
+            'ymax': res['bbox'][3],
+            'page_id': page_idx,
+            'kdf_id': kdf_id,
+        }
+        last_id[page_idx] += 1
+        if new_bbox['name'] in bbox_ids:
+            new_bbox_url = f"{url}/bboxes/{bbox_ids[new_bbox['name']]}"
+            new_bbox_response = requests.put(new_bbox_url, json=new_bbox)
+            if new_bbox_response.status_code != 200 and new_bbox_response.status_code != 201:
+                raise Exception(f"Failed to update bbox: {new_bbox_response.text}")
+        else:
+            new_bbox_url = f"{url}/bboxes"
+            new_bbox_response = requests.post(new_bbox_url, json=new_bbox)
+            if new_bbox_response.status_code != 200 and new_bbox_response.status_code != 201:
+                raise Exception(f"Failed to update bbox: {new_bbox_response.text}")
+    
+    print("update bbox success")
+    return
+
+    
 
 @click.command(context_settings=dict(ignore_unknown_options=True, allow_extra_args=True))
 @click.pass_context
